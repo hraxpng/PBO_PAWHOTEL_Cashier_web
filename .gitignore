@@ -1,0 +1,9 @@
+# Database lokal aplikasi dan berkas SQLite sementara.
+pawhotel.db
+pawhotel.db-journal
+pawhotel.db-shm
+pawhotel.db-wal
+
+# Cache bytecode Python.
+__pycache__/
+*.py[cod]
