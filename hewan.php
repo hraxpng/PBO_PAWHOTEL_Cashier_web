@@ -1,161 +1,117 @@
 <?php
-// Data hewan: daftar, cari, filter jenis, tambah/ubah/hapus
-$pageLabel = 'Data Master';
-require __DIR__ . '/layout/head.php';
+// hewan.php - CRUD Data Hewan Peliharaan
+require_once __DIR__ . '/config/functions.php';
+require_once __DIR__ . '/models/Hewan.php';
+requireLogin();
 
-$jenisList = ['Kucing', 'Anjing', 'Kelinci'];
-?>
+$pageTitle = 'Data Hewan';
+$pageHeader = 'Manajemen Hewan Peliharaan';
+$pageSubHeader = 'Pencatatan data pasien hewan, ras, umur, dan berat badan';
 
-<main class="page-body">
-<div class="container">
-    <?php require __DIR__ . '/layout/flash.php'; ?>
+$db = getDBConnection();
 
-    <div class="card fade-up">
-        <div class="toolbar">
-            <form method="GET" class="filter-form">
-                <div class="search-box">
-                    <?= icon('search', 17) ?>
-                    <input type="text" name="search" class="input" placeholder="Cari nama, ras, atau pemilik..." value="<?= e($search) ?>">
-                </div>
-                <select name="jenis" class="select select-sm" onchange="this.form.submit()">
-                    <option value="">Semua jenis</option>
-                    <?php foreach ($jenisList as $j): ?>
-                        <option value="<?= $j ?>" <?= $filterJenis === $j ? 'selected' : '' ?>><?= $j ?></option>
-                    <?php endforeach; ?>
-                </select>
-                <button type="submit" class="btn btn-secondary btn-sm">Cari</button>
-                <?php if ($search !== '' || $filterJenis !== ''): ?>
-                    <a href="hewan.php" class="btn btn-soft btn-sm">Reset</a>
-                <?php endif; ?>
-            </form>
-            <button type="button" class="btn btn-primary" data-open-modal="addModal"><?= icon('plus', 16) ?> Tambah Hewan</button>
-        </div>
+// Handle Actions
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $action = $_POST['action'] ?? '';
 
-        <div class="table-wrap">
-            <table class="table">
-                <thead>
-                    <tr><th>ID</th><th>Hewan</th><th>Jenis & Ras</th><th>Umur</th><th>Berat</th><th>Pemilik</th><th>Aksi</th></tr>
-                </thead>
-                <tbody>
-                <?php if (empty($pets)): ?>
-                    <tr class="empty-row"><td colspan="7"><?= icon('paw', 34) ?>Data hewan tidak ditemukan.</td></tr>
-                <?php else: foreach ($pets as $pet): ?>
-                    <?php $sp = speciesMeta($pet['jenis']); ?>
-                    <tr>
-                        <td class="cell-id">#<?= $pet['id'] ?></td>
-                        <td>
-                            <div style="display:flex;align-items:center;gap:12px">
-                                <?= petAvatar($pet['jenis'], (int)$pet['id'], 44) ?>
-                                <span class="cell-main"><?= e($pet['nama']) ?></span>
-                            </div>
-                        </td>
-                        <td>
-                            <span class="badge tone-<?= $sp['tone'] ?>"><?= e($pet['jenis']) ?></span>
-                            <div class="cell-sub"><?= e($pet['ras']) ?></div>
-                        </td>
-                        <td><?= $pet['umur'] ?> thn</td>
-                        <td><?= $pet['berat_kg'] ?> kg</td>
-                        <td>
-                            <div class="cell-main"><?= e($pet['owner_nama']) ?></div>
-                            <div class="cell-sub"><?= e($pet['owner_telepon']) ?></div>
-                        </td>
-                        <td>
-                            <div class="row-actions">
-                                <button type="button" class="btn btn-tone tone-sky" data-edit-modal="editModal"
-                                        data-record="<?= e(json_encode($pet)) ?>"><?= icon('edit', 14) ?> Ubah</button>
-                                <button type="button" class="btn btn-tone tone-pink" data-delete-form="deleteForm"
-                                        data-id="<?= $pet['id'] ?>" data-label="<?= e($pet['nama']) ?>" data-kind="hewan"><?= icon('trash', 14) ?> Hapus</button>
-                            </div>
-                        </td>
-                    </tr>
-                <?php endforeach; endif; ?>
-                </tbody>
-            </table>
-        </div>
-    </div>
-</div>
-</main>
+    if ($action === 'create' || $action === 'update') {
+        $id = (int)($_POST['id'] ?? 0);
+        $owner_id = (int)($_POST['owner_id'] ?? 0);
+        $nama = trim($_POST['nama'] ?? '');
+        $jenis = trim($_POST['jenis'] ?? '');
+        $ras = trim($_POST['ras'] ?? '');
+        $umur = filter_var($_POST['umur'] ?? '', FILTER_VALIDATE_INT, ['options' => ['min_range' => 0]]);
+        $berat_kg = filter_var(str_replace(',', '.', $_POST['berat_kg'] ?? ''), FILTER_VALIDATE_FLOAT);
 
-<?php
-// Isi bersama untuk form tambah dan ubah
-function petFormFields(array $ownersList, array $jenisList): void { ?>
-    <div class="field">
-        <label class="label">Pemilik <span class="req">*</span></label>
-        <select name="owner_id" class="select" required>
-            <option value="">-- Pilih pemilik --</option>
-            <?php foreach ($ownersList as $o): ?>
-                <option value="<?= $o['id'] ?>"><?= e($o['nama']) ?> (<?= e($o['telepon']) ?>)</option>
-            <?php endforeach; ?>
-        </select>
-    </div>
-    <div class="field-row field">
-        <div>
-            <label class="label">Nama Hewan <span class="req">*</span></label>
-            <input type="text" name="nama" class="input" placeholder="Contoh: Mochi" required>
-        </div>
-        <div>
-            <label class="label">Jenis <span class="req">*</span></label>
-            <select name="jenis" class="select" required>
-                <?php foreach ($jenisList as $j): ?><option value="<?= $j ?>"><?= $j ?></option><?php endforeach; ?>
-            </select>
-        </div>
-    </div>
-    <div class="field">
-        <label class="label">Ras <span class="req">*</span></label>
-        <input type="text" name="ras" class="input" placeholder="Contoh: Persia, Golden Retriever" required>
-    </div>
-    <div class="field-row field">
-        <div>
-            <label class="label">Umur (tahun) <span class="req">*</span></label>
-            <input type="number" name="umur" class="input" min="0" value="1" required>
-        </div>
-        <div>
-            <label class="label">Berat (kg) <span class="req">*</span></label>
-            <input type="number" name="berat_kg" class="input" min="0.1" step="0.1" value="1" required>
-        </div>
-    </div>
-<?php } ?>
+        if ($owner_id <= 0 || empty($nama) || !in_array($jenis, ['Kucing', 'Anjing', 'Kelinci'], true) || empty($ras) || $umur === false || $berat_kg === false || $berat_kg <= 0 || $berat_kg > 9999.99) {
+            setFlash('danger', 'Semua data hewan wajib diisi dengan benar!');
+        } else {
+            try {
+                // Instansiasi model OOP Hewan (validasi OOP)
+                $hewanModel = buatModelHewan($nama, $jenis, $ras, $umur, $berat_kg, $owner_id, $id);
 
-<!-- Modal tambah -->
-<div class="modal" id="addModal">
-    <div class="modal-panel tone-pink">
-        <div class="modal-head">
-            <h3><span class="title-icon bg-tone"><?= icon('plus', 18) ?></span>Tambah Hewan</h3>
-            <button type="button" class="modal-close" data-close-modal><?= icon('x', 16) ?></button>
-        </div>
-        <form method="POST" class="modal-body">
-            <input type="hidden" name="action" value="create">
-            <?php petFormFields($ownersList, $jenisList); ?>
-            <div class="modal-foot">
-                <button type="button" class="btn btn-soft" data-close-modal>Batal</button>
-                <button type="submit" class="btn btn-primary">Simpan Hewan</button>
-            </div>
-        </form>
-    </div>
-</div>
+                if ($action === 'create') {
+                    $stmt = $db->prepare("INSERT INTO pets (owner_id, nama, jenis, ras, umur, berat_kg) VALUES (?, ?, ?, ?, ?, ?)");
+                    $stmt->execute([
+                        $hewanModel->getOwnerId(),
+                        $hewanModel->getNama(),
+                        $hewanModel->getJenis(),
+                        $hewanModel->getRas(),
+                        $hewanModel->getUmur(),
+                        $hewanModel->getBeratKg()
+                    ]);
+                    setFlash('success', 'Hewan "' . htmlspecialchars($nama) . '" berhasil ditambahkan.');
+                } else {
+                    $stmt = $db->prepare("UPDATE pets SET owner_id = ?, nama = ?, jenis = ?, ras = ?, umur = ?, berat_kg = ? WHERE id = ?");
+                    $stmt->execute([
+                        $hewanModel->getOwnerId(),
+                        $hewanModel->getNama(),
+                        $hewanModel->getJenis(),
+                        $hewanModel->getRas(),
+                        $hewanModel->getUmur(),
+                        $hewanModel->getBeratKg(),
+                        $id
+                    ]);
+                    setFlash('success', 'Data hewan berhasil diperbarui.');
+                }
+            } catch (Exception $e) {
+                setFlash('danger', 'Gagal memproses hewan: ' . $e->getMessage());
+            }
+        }
+        header('Location: hewan.php');
+        exit;
+    }
 
-<!-- Modal ubah -->
-<div class="modal" id="editModal">
-    <div class="modal-panel tone-sky">
-        <div class="modal-head">
-            <h3><span class="title-icon bg-tone"><?= icon('edit', 18) ?></span>Ubah Data Hewan</h3>
-            <button type="button" class="modal-close" data-close-modal><?= icon('x', 16) ?></button>
-        </div>
-        <form method="POST" class="modal-body">
-            <input type="hidden" name="action" value="update">
-            <input type="hidden" name="id">
-            <?php petFormFields($ownersList, $jenisList); ?>
-            <div class="modal-foot">
-                <button type="button" class="btn btn-soft" data-close-modal>Batal</button>
-                <button type="submit" class="btn btn-sky">Simpan Perubahan</button>
-            </div>
-        </form>
-    </div>
-</div>
+    if ($action === 'delete') {
+        $id = (int)($_POST['id'] ?? 0);
+        try {
+            // Cek apakah hewan ada transaksi
+            $countTrans = (int)$db->query("SELECT COUNT(*) FROM transactions WHERE pet_id = $id")->fetchColumn();
+            if ($countTrans > 0) {
+                setFlash('danger', 'Hewan tidak dapat dihapus karena sudah memiliki riwayat transaksi penginapan.');
+            } else {
+                $stmt = $db->prepare("DELETE FROM pets WHERE id = ?");
+                $stmt->execute([$id]);
+                setFlash('success', 'Data hewan berhasil dihapus.');
+            }
+        } catch (PDOException $e) {
+            setFlash('danger', 'Gagal menghapus hewan: ' . $e->getMessage());
+        }
+        header('Location: hewan.php');
+        exit;
+    }
+}
 
-<form method="POST" id="deleteForm" class="hidden">
-    <input type="hidden" name="action" value="delete">
-    <input type="hidden" name="id">
-</form>
+// Data Pemilik untuk Dropdown
+$ownersList = $db->query("SELECT id, nama, telepon FROM owners ORDER BY nama ASC")->fetchAll();
 
-<?php require __DIR__ . '/layout/foot.php'; ?>
+// Filter & Search
+$search = trim($_GET['search'] ?? '');
+$filterJenis = trim($_GET['jenis'] ?? '');
+
+$sql = "
+    SELECT p.*, o.nama as owner_nama, o.telepon as owner_telepon 
+    FROM pets p 
+    JOIN owners o ON o.id = p.owner_id 
+    WHERE 1=1
+";
+$params = [];
+
+if (!empty($search)) {
+    $sql .= " AND (p.nama LIKE ? OR p.ras LIKE ? OR o.nama LIKE ?)";
+    $params[] = "%$search%";
+    $params[] = "%$search%";
+    $params[] = "%$search%";
+}
+
+if (!empty($filterJenis)) {
+    $sql .= " AND p.jenis = ?";
+    $params[] = $filterJenis;
+}
+
+$sql .= " ORDER BY p.nama ASC";
+$stmt = $db->prepare($sql);
+$stmt->execute($params);
+$pets = $stmt->fetchAll();
+
+require __DIR__ . '/views/web/hewan.php';

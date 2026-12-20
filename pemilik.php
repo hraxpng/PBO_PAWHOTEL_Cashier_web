@@ -1,125 +1,103 @@
 <?php
-// Data pemilik hewan: daftar, cari, tambah/ubah/hapus, hubungi lewat WhatsApp
-$pageLabel = 'Data Master';
-require __DIR__ . '/layout/head.php';
+// pemilik.php - CRUD Data Pemilik Hewan
+require_once __DIR__ . '/config/functions.php';
+require_once __DIR__ . '/models/Pemilik.php';
+requireLogin();
 
-$pesanWa = rawurlencode('Halo Kak, info dari PawHotel, anabul Kakak sudah selesai dan siap dijemput ya. Mohon konfirmasi jam penjemputannya. Terima kasih!');
-?>
+$pageTitle = 'Data Pemilik';
+$pageHeader = 'Manajemen Pemilik Hewan';
+$pageSubHeader = 'Kelola kontak dan informasi pemilik hewan peliharaan';
 
-<main class="page-body">
-<div class="container">
-    <?php require __DIR__ . '/layout/flash.php'; ?>
+$db = getDBConnection();
 
-    <div class="card fade-up">
-        <div class="toolbar">
-            <form method="GET" class="filter-form">
-                <div class="search-box">
-                    <?= icon('search', 17) ?>
-                    <input type="text" name="search" class="input" placeholder="Cari nama, telepon, atau alamat..." value="<?= e($search) ?>">
-                </div>
-                <button type="submit" class="btn btn-secondary btn-sm">Cari</button>
-                <?php if ($search !== ''): ?><a href="pemilik.php" class="btn btn-soft btn-sm">Reset</a><?php endif; ?>
-            </form>
-            <button type="button" class="btn btn-primary" data-open-modal="addModal"><?= icon('plus', 16) ?> Tambah Pemilik</button>
-        </div>
+// Handle Actions
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $action = $_POST['action'] ?? '';
 
-        <div class="table-wrap">
-            <table class="table">
-                <thead>
-                    <tr><th>ID</th><th>Pemilik</th><th>Kontak</th><th>Alamat</th><th>Hewan</th><th>Aksi</th></tr>
-                </thead>
-                <tbody>
-                <?php if (empty($owners)): ?>
-                    <tr class="empty-row"><td colspan="6"><?= icon('users', 34) ?>Data pemilik tidak ditemukan.</td></tr>
-                <?php else: foreach ($owners as $o): ?>
-                    <?php $nomorWa = preg_replace('/^(0|62)/', '', preg_replace('/[^0-9]/', '', $o['telepon'])); ?>
-                    <tr>
-                        <td class="cell-id">#<?= $o['id'] ?></td>
-                        <td>
-                            <div style="display:flex;align-items:center;gap:12px">
-                                <span class="avatar"><?= e(strtoupper(substr($o['nama'], 0, 1))) ?></span>
-                                <span class="cell-main"><?= e($o['nama']) ?></span>
-                            </div>
-                        </td>
-                        <td>
-                            <a href="https://wa.me/62<?= $nomorWa ?>?text=<?= $pesanWa ?>" target="_blank" class="owner-link">
-                                <?= icon('whatsapp', 16) ?> <?= e($o['telepon']) ?>
-                            </a>
-                        </td>
-                        <td class="cell-sub"><?= e($o['alamat'] ?: '-') ?></td>
-                        <td><span class="badge tone-violet"><?= $o['jumlah_hewan'] ?> ekor</span></td>
-                        <td>
-                            <div class="row-actions">
-                                <button type="button" class="btn btn-tone tone-sky" data-edit-modal="editModal"
-                                        data-record="<?= e(json_encode($o)) ?>"><?= icon('edit', 14) ?> Ubah</button>
-                                <button type="button" class="btn btn-tone tone-pink" data-delete-form="deleteForm"
-                                        data-id="<?= $o['id'] ?>" data-label="<?= e($o['nama']) ?>" data-kind="pemilik"><?= icon('trash', 14) ?> Hapus</button>
-                            </div>
-                        </td>
-                    </tr>
-                <?php endforeach; endif; ?>
-                </tbody>
-            </table>
-        </div>
-    </div>
-</div>
-</main>
+    if ($action === 'create') {
+        $nama = trim($_POST['nama'] ?? '');
+        $telepon = trim($_POST['telepon'] ?? '');
+        $alamat = trim($_POST['alamat'] ?? '');
 
-<?php
-// Isi bersama untuk form tambah dan ubah
-function ownerFormFields(): void { ?>
-    <div class="field">
-        <label class="label">Nama Lengkap <span class="req">*</span></label>
-        <input type="text" name="nama" class="input" placeholder="Nama pemilik" required>
-    </div>
-    <div class="field">
-        <label class="label">Nomor Telepon / WhatsApp <span class="req">*</span></label>
-        <input type="text" name="telepon" class="input" placeholder="08123456789" required>
-    </div>
-    <div class="field">
-        <label class="label">Alamat</label>
-        <textarea name="alamat" class="textarea" rows="3" placeholder="Alamat lengkap"></textarea>
-    </div>
-<?php } ?>
+        if (empty($nama) || empty($telepon)) {
+            setFlash('danger', 'Nama dan nomor telepon pemilik wajib diisi!');
+        } else {
+            try {
+                $stmt = $db->prepare("INSERT INTO owners (nama, telepon, alamat) VALUES (?, ?, ?)");
+                $model = new Pemilik($nama, $telepon, $alamat);
+                $stmt->execute([$model->getNama(), $model->getTelepon(), $model->getAlamat()]);
+                setFlash('success', 'Data pemilik berhasil disimpan.');
+            } catch (PDOException $e) {
+                setFlash('danger', 'Gagal menyimpan pemilik: ' . $e->getMessage());
+            }
+        }
+        header('Location: pemilik.php');
+        exit;
+    }
 
-<div class="modal" id="addModal">
-    <div class="modal-panel tone-sky">
-        <div class="modal-head">
-            <h3><span class="title-icon bg-tone"><?= icon('plus', 18) ?></span>Tambah Pemilik</h3>
-            <button type="button" class="modal-close" data-close-modal><?= icon('x', 16) ?></button>
-        </div>
-        <form method="POST" class="modal-body">
-            <input type="hidden" name="action" value="create">
-            <?php ownerFormFields(); ?>
-            <div class="modal-foot">
-                <button type="button" class="btn btn-soft" data-close-modal>Batal</button>
-                <button type="submit" class="btn btn-primary">Simpan Pemilik</button>
-            </div>
-        </form>
-    </div>
-</div>
+    if ($action === 'update') {
+        $id = (int)($_POST['id'] ?? 0);
+        $nama = trim($_POST['nama'] ?? '');
+        $telepon = trim($_POST['telepon'] ?? '');
+        $alamat = trim($_POST['alamat'] ?? '');
 
-<div class="modal" id="editModal">
-    <div class="modal-panel tone-violet">
-        <div class="modal-head">
-            <h3><span class="title-icon bg-tone"><?= icon('edit', 18) ?></span>Ubah Data Pemilik</h3>
-            <button type="button" class="modal-close" data-close-modal><?= icon('x', 16) ?></button>
-        </div>
-        <form method="POST" class="modal-body">
-            <input type="hidden" name="action" value="update">
-            <input type="hidden" name="id">
-            <?php ownerFormFields(); ?>
-            <div class="modal-foot">
-                <button type="button" class="btn btn-soft" data-close-modal>Batal</button>
-                <button type="submit" class="btn btn-sky">Simpan Perubahan</button>
-            </div>
-        </form>
-    </div>
-</div>
+        if ($id <= 0 || empty($nama) || empty($telepon)) {
+            setFlash('danger', 'Data tidak valid.');
+        } else {
+            try {
+                $stmt = $db->prepare("UPDATE owners SET nama = ?, telepon = ?, alamat = ? WHERE id = ?");
+                $model = new Pemilik($nama, $telepon, $alamat, $id);
+                $stmt->execute([$model->getNama(), $model->getTelepon(), $model->getAlamat(), $model->getId()]);
+                setFlash('success', 'Data pemilik berhasil diperbarui.');
+            } catch (PDOException $e) {
+                setFlash('danger', 'Gagal mengubah pemilik: ' . $e->getMessage());
+            }
+        }
+        header('Location: pemilik.php');
+        exit;
+    }
 
-<form method="POST" id="deleteForm" class="hidden">
-    <input type="hidden" name="action" value="delete">
-    <input type="hidden" name="id">
-</form>
+    if ($action === 'delete') {
+        $id = (int)($_POST['id'] ?? 0);
+        try {
+            // Cek apakah pemilik memiliki hewan
+            $countPets = $db->query("SELECT COUNT(*) FROM pets WHERE owner_id = $id")->fetchColumn();
+            if ($countPets > 0) {
+                setFlash('danger', 'Tidak dapat menghapus pemilik ini karena masih memiliki ' . $countPets . ' data hewan peliharaan terdaftar.');
+            } else {
+                $stmt = $db->prepare("DELETE FROM owners WHERE id = ?");
+                $stmt->execute([$id]);
+                setFlash('success', 'Data pemilik berhasil dihapus.');
+            }
+        } catch (PDOException $e) {
+            setFlash('danger', 'Gagal menghapus pemilik: ' . $e->getMessage());
+        }
+        header('Location: pemilik.php');
+        exit;
+    }
+}
 
-<?php require __DIR__ . '/layout/foot.php'; ?>
+// Search & List Data
+$search = trim($_GET['search'] ?? '');
+if (!empty($search)) {
+    $stmt = $db->prepare("
+        SELECT o.*, COUNT(p.id) as jumlah_hewan 
+        FROM owners o 
+        LEFT JOIN pets p ON p.owner_id = o.id 
+        WHERE o.nama LIKE ? OR o.telepon LIKE ? OR o.alamat LIKE ?
+        GROUP BY o.id 
+        ORDER BY o.nama ASC
+    ");
+    $stmt->execute(["%$search%", "%$search%", "%$search%"]);
+} else {
+    $stmt = $db->query("
+        SELECT o.*, COUNT(p.id) as jumlah_hewan 
+        FROM owners o 
+        LEFT JOIN pets p ON p.owner_id = o.id 
+        GROUP BY o.id 
+        ORDER BY o.nama ASC
+    ");
+}
+$owners = $stmt->fetchAll();
+
+require __DIR__ . '/views/web/pemilik.php';
