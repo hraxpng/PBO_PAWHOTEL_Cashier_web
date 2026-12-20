@@ -55,4 +55,5 @@ Panduan detail langkah demi langkah (*step-by-step*) untuk seluruh fitur, kalkul
   - **Kelinci**: Diskon Rp 5.000 / hari (Rp 25.000 / hari)
 
 ## Project Created by:
+|---|---|---|---|
 |Lucky Ibrahim|Syahrul Al Bukhori Rachman|Ega muhairini|Andin|
