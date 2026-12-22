@@ -56,8 +56,9 @@ Panduan detail langkah demi langkah (*step-by-step*) untuk seluruh fitur, kalkul
 
 ## Project Created by:
 |---|---|---|---|
-|Lucky Ibrahim|
+|'Lucky Ibrahim'|
 |'Syahrul Al Bukhori Rachman'|
-|'Ega muhairini'|
-|'Andin'|
+|'Ega Muhairini Prawesti'|
+|'Andini Khairunnisa'|
 |'Ahmad Irwansyah'|
+|'Arifah Dwiyanti'|
